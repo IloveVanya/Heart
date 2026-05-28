@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iloveu</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            background-color: black;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+        }
+
+        .heart-container {
+            position: relative;
+            width: 90vw;
+            max-width: 800px;
+            aspect-ratio: 1 / 0.9;
+        }
+
+        .love-word {
+            position: absolute;
+            font-size: clamp(8px, 3vw, 18px);
+            font-weight: bold;
+            white-space: nowrap;
+            color: #ff3366;
+            text-shadow: 0 0 8px rgba(255, 51, 102, 0.6);
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.5);
+            animation: fadePop 1.2s cubic-bezier(0.34, 1.2, 0.64, 1) forwards;
+            pointer-events: none;
+        }
+
+        @keyframes fadePop {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.2) rotate(var(--rot, 0deg));
+                filter: blur(4px);
+            }
+            40% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.2) rotate(var(--rot, 0deg));
+                filter: blur(0);
+            }
+            100% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1) rotate(var(--rot, 0deg));
+                filter: blur(0);
+            }
+        }
+
+        @keyframes gentlePulse {
+            0% {
+                text-shadow: 0 0 5px #ff3366;
+                transform: translate(-50%, -50%) scale(1) rotate(var(--rot, 0deg));
+            }
+            50% {
+                text-shadow: 0 0 18px #ff1a4f, 0 0 8px #ff6680;
+                transform: translate(-50%, -50%) scale(1.08) rotate(var(--rot, 0deg));
+            }
+            100% {
+                text-shadow: 0 0 5px #ff3366;
+                transform: translate(-50%, -50%) scale(1) rotate(var(--rot, 0deg));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="heart-container" id="heartContainer"></div>
+
+    <script>
+        const container = document.getElementById('heartContainer');
+        const TOTAL_WORDS = 249;
+        
+        function generateHeartPoints(numPoints) {
+            const points = [];
+            for (let i = 0; i < numPoints; i++) {
+                const t = (i / numPoints) * Math.PI * 2;
+                // Классическая формула сердца
+                let x = 16 * Math.pow(Math.sin(t), 3);
+                let y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t);
+                // Инвертируем Y, чтобы сердце было остриём вниз
+                y = -y;
+                points.push({ x: x, y: y });
+            }
+            return points;
+        }
+        
+        let heartPoints = generateHeartPoints(TOTAL_WORDS);
+        
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        heartPoints.forEach(p => {
+            minX = Math.min(minX, p.x);
+            maxX = Math.max(maxX, p.x);
+            minY = Math.min(minY, p.y);
+            maxY = Math.max(maxY, p.y);
+        });
+        
+        const rangeX = maxX - minX;
+        const rangeY = maxY - minY;
+        
+        function mapToPercent(x, y) {
+            const normX = (x - minX) / rangeX;
+            const normY = (y - minY) / rangeY;
+            const leftMargin = 8;
+            const rightMargin = 8;
+            const topMargin = 5;
+            const bottomMargin = 8;
+            const percentX = leftMargin + normX * (100 - leftMargin - rightMargin);
+            const percentY = topMargin + normY * (100 - topMargin - bottomMargin);
+            return { percentX, percentY };
+        }
+        
+        const getRandomRotation = () => (Math.random() - 0.5) * 14;
+        
+        let wordsData = heartPoints.map((point, idx) => {
+            const { percentX, percentY } = mapToPercent(point.x, point.y);
+            return {
+                id: idx,
+                x: percentX,
+                y: percentY,
+                rot: getRandomRotation(),
+                rawY: point.y,
+                rawX: point.x
+            };
+        });
+        
+        wordsData.sort((a, b) => {
+            if (Math.abs(a.rawY - b.rawY) < 1.2) {
+                return a.rawX - b.rawX;
+            }
+            return a.rawY - b.rawY;
+        });
+        
+        const totalDurationMs = 3200;
+        const startDelayBase = 100;
+        
+        wordsData.forEach((item, index) => {
+            const delayPercent = index / (wordsData.length - 1);
+            const delayMs = startDelayBase + delayPercent * totalDurationMs;
+            const finalDelay = delayMs + (Math.random() * 30);
+            item.delay = finalDelay / 1000;
+        });
+        
+        wordsData.forEach(item => {
+            const span = document.createElement('span');
+            span.className = 'love-word';
+            span.textContent = 'i love u';
+            span.style.left = `${item.x}%`;
+            span.style.top = `${item.y}%`;
+            span.style.setProperty('--delay', `${item.delay}s`);
+            span.style.setProperty('--rot', `${item.rot}deg`);
+            span.style.animationDelay = `var(--delay)`;
+            container.appendChild(span);
+        });
+        
+        setTimeout(() => {
+            const allWords = document.querySelectorAll('.love-word');
+            allWords.forEach(word => {
+                word.style.animation = 'none';
+                word.style.animation = `gentlePulse 2.2s infinite ease-in-out`;
+                word.style.animationDelay = `${Math.random() * 1.5}s`;
+            });
+        }, 5000);
+    </script>
+</body>
+</html>
